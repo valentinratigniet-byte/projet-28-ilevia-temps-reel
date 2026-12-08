@@ -1,0 +1,771 @@
+{
+ "uid": "ilevia-retards",
+ "title": "Ilévia : retards en temps réel",
+ "tags": [
+  "projet-28"
+ ],
+ "timezone": "Europe/Paris",
+ "refresh": "1m",
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "schemaVersion": 41,
+ "editable": false,
+ "graphTooltip": 1,
+ "panels": [
+  {
+   "id": 1,
+   "type": "text",
+   "title": "",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 3
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A"
+    }
+   ],
+   "options": {
+    "mode": "markdown",
+    "content": "### Quelles lignes du réseau lillois prennent du retard, à quelle heure et à quel arrêt ?\nRetard = heure de départ annoncée au moment où le bus quitte l'arrêt − horaire théorique. Données ouvertes Ilévia (GTFS-RT et GTFS, Licence Ouverte 2.0) via transport.data.gouv.fr, mises à jour toutes les 30 s. **Projet de portfolio indépendant, sans lien avec Ilévia.** Retards hors de −10 min / +45 min exclus (aberrations probables)."
+   }
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Retard médian",
+   "gridPos": {
+    "x": 0,
+    "y": 3,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "select percentile_cont(0.5) within group (order by retard_s) from rt.passages where $__timeFilter(heure_theorique) and not aberrant"
+    }
+   ],
+   "description": "",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 60
+       },
+       {
+        "color": "red",
+        "value": 180
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Passages à plus de 3 min de retard",
+   "gridPos": {
+    "x": 6,
+    "y": 3,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "select 100.0 * count(*) filter (where retard_s > 180) / nullif(count(*), 0) from rt.passages where $__timeFilter(heure_theorique) and not aberrant"
+    }
+   ],
+   "description": "",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Passages constatés",
+   "gridPos": {
+    "x": 12,
+    "y": 3,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "select count(*) from rt.passages where $__timeFilter(heure_theorique) and not aberrant"
+    }
+   ],
+   "description": "",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "Dernier message du flux il y a",
+   "gridPos": {
+    "x": 18,
+    "y": 3,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "select extract(epoch from now() - max(flux)) from rt.qualite"
+    }
+   ],
+   "description": "",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 120
+       },
+       {
+        "color": "red",
+        "value": 300
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value"
+   }
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "Retard moyen du réseau, heure par heure",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "select heure as time, sum(retard_moyen_s * passages) / sum(passages) / 60.0 as \"retard moyen\" from rt.retard_ligne_heure where $__timeFilter(heure) group by 1 order by 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "m",
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#137A8B"
+     },
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 10
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "type": "barchart",
+   "title": "Heures noires : retard moyen selon l'heure de la journée",
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "select lpad(extract(hour from heure at time zone 'Europe/Paris')::text, 2, '0') || ' h' as heure, sum(retard_moyen_s * passages) / sum(passages) / 60.0 as \"retard moyen\" from rt.retard_ligne_heure where $__timeFilter(heure) group by 1 order by 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "m",
+     "decimals": 1,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 3
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "xField": "heure",
+    "legend": {
+     "showLegend": false
+    },
+    "barRadius": 0.1,
+    "showValue": "never"
+   }
+  },
+  {
+   "id": 8,
+   "type": "table",
+   "title": "Lignes les plus en retard (au moins 20 passages)",
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 10,
+    "h": 13
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "select coalesce(r.route_short_name, a.route_id) as \"ligne\", sum(a.passages) as \"passages\", sum(a.retard_moyen_s * a.passages) / sum(a.passages) / 60.0 as \"retard moyen\", 100.0 * sum(a.plus_de_3_min) / sum(a.passages) as \"à plus de 3 min\" from rt.retard_ligne_heure a left join gtfs.routes r using (route_id) where $__timeFilter(a.heure) group by 1 having sum(a.passages) >= 20 order by 4 desc limit 20"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "retard moyen"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "m"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 1
+          },
+          {
+           "color": "red",
+           "value": 3
+          }
+         ]
+        }
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "à plus de 3 min"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "gauge",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "max",
+        "value": 100
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E4A93C"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 9,
+   "type": "geomap",
+   "title": "Arrêts colorés par retard moyen",
+   "gridPos": {
+    "x": 10,
+    "y": 15,
+    "w": 14,
+    "h": 13
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "select s.stop_name as arret, avg(s.stop_lat) as lat, avg(s.stop_lon) as lon, sum(a.passages) as passages, sum(a.retard_moyen_s * a.passages) / sum(a.passages) / 60.0 as \"retard moyen\" from rt.retard_arret_jour a join gtfs.stops s using (stop_id) where a.jour > $__timeFrom()::timestamptz - interval '1 day' and a.jour < $__timeTo()::timestamptz group by s.stop_name having sum(a.passages) >= 5"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "m",
+     "decimals": 1,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 3
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "view": {
+     "id": "coords",
+     "lat": 50.64,
+     "lon": 3.08,
+     "zoom": 11
+    },
+    "controls": {
+     "showZoom": true,
+     "mouseWheelZoom": false,
+     "showAttribution": true
+    },
+    "basemap": {
+     "type": "default",
+     "name": "Fond de carte"
+    },
+    "layers": [
+     {
+      "type": "markers",
+      "name": "Arrêts",
+      "location": {
+       "mode": "coords",
+       "latitude": "lat",
+       "longitude": "lon"
+      },
+      "config": {
+       "showLegend": true,
+       "style": {
+        "color": {
+         "field": "retard moyen",
+         "fixed": "green"
+        },
+        "size": {
+         "fixed": 5
+        },
+        "opacity": 0.85
+       }
+      },
+      "tooltip": true
+     }
+    ],
+    "tooltip": {
+     "mode": "details"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "row",
+   "title": "La chaîne de traitement",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "Messages reçus par minute (Redpanda)",
+   "gridPos": {
+    "x": 0,
+    "y": 29,
+    "w": 8,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "refId": "A",
+     "expr": "rate(redpanda_kafka_max_offset{redpanda_topic=\"ilevia.trip_updates\"}[5m]) * 60",
+     "legendFormat": "messages / min"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#137A8B"
+     },
+     "custom": {
+      "lineWidth": 2
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "showLegend": false
+    }
+   }
+  },
+  {
+   "id": 12,
+   "type": "timeseries",
+   "title": "Retard du consommateur (messages non traités)",
+   "gridPos": {
+    "x": 8,
+    "y": 29,
+    "w": 8,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "refId": "A",
+     "legendFormat": "messages en attente",
+     "expr": "max(redpanda_kafka_max_offset{redpanda_topic=\"ilevia.trip_updates\"}) - max(redpanda_kafka_consumer_group_committed_offset{redpanda_group=\"passages\"})"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#137A8B"
+     },
+     "custom": {
+      "lineWidth": 2
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "showLegend": false
+    }
+   }
+  },
+  {
+   "id": 13,
+   "type": "timeseries",
+   "title": "Qualité du flux, par quart d'heure",
+   "gridPos": {
+    "x": 16,
+    "y": 29,
+    "w": 8,
+    "h": 7
+   },
+   "datasource": {
+    "type": "postgres",
+    "uid": "timescale"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "postgres",
+      "uid": "timescale"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "select time_bucket('15 minutes', flux) as time, sum(non_croissantes) as \"courses aux heures non croissantes\", sum(perdus) as \"arrêts perdus (course retirée)\", sum(non_apparies) as \"passages absents du GTFS\" from rt.qualite where $__timeFilter(flux) group by 1 order by 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    }
+   }
+  }
+ ],
+ "timepicker": {
+  "refresh_intervals": [
+   "1m",
+   "5m",
+   "15m"
+  ]
+ }
+}

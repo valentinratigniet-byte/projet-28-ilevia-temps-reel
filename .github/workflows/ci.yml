@@ -1,0 +1,44 @@
+# Tests du parseur (flux .pb enregistré), du consommateur et de la jointure dans un vrai TimescaleDB,
+# validation des fichiers de Prometheus et de Docker Compose, construction des trois images.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      base:
+        image: timescale/timescaledb:2.32.2-pg17
+        env:
+          POSTGRES_PASSWORD: essai
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env:
+      BASE: postgresql://postgres:essai@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest gtfs-realtime-bindings==3.0.0 confluent-kafka==2.16.2 "psycopg[binary]==3.3.9"
+      - name: Tests
+        run: python -m pytest -v tests
+      - name: Règles Prometheus
+        run: docker run --rm -v "$PWD/prometheus:/p" --entrypoint promtool prom/prometheus:v3.16.0 check config /p/prometheus.yml
+      - name: Docker Compose valide
+        run: |
+          docker network create coolify
+          BASE_MDP=x LECTEUR_MDP=x GRAFANA_MDP=x docker compose config --quiet
+      - name: Images
+        run: docker compose build producteur consommateur && docker build -t gtfs ./gtfs
+        env:
+          BASE_MDP: x
+          LECTEUR_MDP: x
+          GRAFANA_MDP: x
+      - name: Tableau Grafana (JSON valide)
+        run: python -c "import json; d = json.load(open('grafana/tableaux/ilevia.json')); print(len(d['panels']), 'panneaux')"

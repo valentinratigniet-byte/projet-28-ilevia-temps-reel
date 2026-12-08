@@ -1,0 +1,7 @@
+.env
+__pycache__/
+.venv/
+*.log
+docs/*.json
+!docs/architecture.archify.json
+.pytest_cache/

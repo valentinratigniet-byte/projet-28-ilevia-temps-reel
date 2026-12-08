@@ -1,0 +1,139 @@
+# Projet 28. Budget mémoire du projet : 1,1 Go au total (voir CADRAGE.md).
+name: projet28
+
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.1
+    command:
+      - redpanda
+      - start
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://redpanda:9092
+      - --smp=1
+      - --memory=320M
+      - --mode=dev-container
+    mem_limit: 384m  # 320 Mo pour Redpanda + marge ; ~230 Mo mesurés
+    volumes:
+      - redpanda:/var/lib/redpanda/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 15s
+      retries: 10
+
+  producteur:
+    build: ./producteur
+    environment:
+      KAFKA: redpanda:9092
+    mem_limit: 48m  # ~25 Mo mesurés
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      options: {max-size: "20m", max-file: "3"}
+
+  # Une seule base pour le GTFS théorique (étape 2) et les passages (étape 3) : TimescaleDB est un Postgres.
+  base:
+    image: timescale/timescaledb:2.32.2-pg17
+    environment:
+      POSTGRES_DB: ilevia
+      POSTGRES_USER: ilevia
+      POSTGRES_PASSWORD: ${BASE_MDP:?mot de passe dans .env}
+    command: postgres -c shared_buffers=64MB -c work_mem=8MB -c maintenance_work_mem=64MB -c max_connections=20
+    mem_limit: 320m
+    volumes:
+      - base:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ilevia"]
+      interval: 10s
+      retries: 10
+
+  # Étape 3 : instantanés -> passages constatés. Relit 2 h au démarrage (écritures idempotentes).
+  consommateur:
+    build: ./consommateur
+    environment:
+      KAFKA: redpanda:9092
+      BASE: postgresql://ilevia:${BASE_MDP}@base:5432/ilevia
+    mem_limit: 64m
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      base:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      options: {max-size: "20m", max-file: "3"}
+
+  # Étape 4 : métriques de Redpanda (messages, décalage du consommateur), 7 jours, non exposé sur Internet.
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=7d]
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    mem_limit: 96m
+    restart: unless-stopped
+
+  # Tableau public en lecture seule : https://ilevia.76.13.43.130.sslip.io
+  grafana:
+    image: grafana/grafana:13.3.3
+    environment:
+      LECTEUR_MDP: ${LECTEUR_MDP:?mot de passe dans .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_MDP:?mot de passe dans .env}
+      GF_SERVER_ROOT_URL: https://ilevia.76.13.43.130.sslip.io
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_LANGUAGE: fr-FR
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/tableaux/ilevia.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_LOG_LEVEL: warn
+      # chaque connecteur intégré tourne dans son propre processus (~25 Mo) : on ne garde que Postgres et Prometheus
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-pyroscope-datasource,influxdb,jaeger,loki,mssql,mysql,opentsdb,stackdriver,tempo,zipkin,grafana-azure-monitor-datasource,grafana-testdata-datasource,graphite,parca
+      GOMEMLIMIT: 120MiB
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/tableaux:/var/lib/grafana/tableaux:ro
+      - grafana:/var/lib/grafana  # sans volume, Grafana refait toutes ses migrations (pic mémoire) à chaque démarrage
+    mem_limit: 192m
+    depends_on: [prometheus, base]
+    restart: unless-stopped
+    networks: [default, coolify]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.routers.ilevia-http.entrypoints: http
+      traefik.http.routers.ilevia-http.rule: Host(`ilevia.76.13.43.130.sslip.io`)
+      traefik.http.routers.ilevia-http.middlewares: redirect-to-https
+      traefik.http.routers.ilevia.entrypoints: https
+      traefik.http.routers.ilevia.rule: Host(`ilevia.76.13.43.130.sslip.io`)
+      traefik.http.routers.ilevia.tls: "true"
+      traefik.http.routers.ilevia.tls.certresolver: letsencrypt
+      traefik.http.services.ilevia.loadbalancer.server.port: "3000"
+
+  # Lancé chaque nuit par cron sur le VPS : docker compose run --rm gtfs
+  gtfs:
+    build: ./gtfs
+    environment:
+      BASE: postgresql://ilevia:${BASE_MDP}@base:5432/ilevia
+    mem_limit: 96m
+    depends_on:
+      base:
+        condition: service_healthy
+    profiles: [nuit]
+
+volumes:
+  redpanda:
+  base:
+  prometheus:
+  grafana:
+
+networks:
+  coolify:
+    external: true

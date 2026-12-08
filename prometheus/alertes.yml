@@ -1,0 +1,12 @@
+groups:
+  - name: projet28
+    rules:
+      - alert: FluxMuet
+        expr: increase(redpanda_kafka_max_offset{redpanda_topic="ilevia.trip_updates"}[5m]) == 0
+        labels: {gravite: haute}
+        annotations: {resume: "Aucun message Ilévia depuis 5 min"}
+      - alert: ConsommateurEnRetard
+        expr: max(redpanda_kafka_max_offset{redpanda_topic="ilevia.trip_updates"}) - max(redpanda_kafka_consumer_group_committed_offset{redpanda_group="passages"}) > 10
+        for: 5m
+        labels: {gravite: haute}
+        annotations: {resume: "Le consommateur a plus de 10 messages de retard"}
