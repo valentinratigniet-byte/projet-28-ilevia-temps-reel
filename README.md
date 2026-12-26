@@ -115,14 +115,19 @@ restait libre. Chaque conteneur a sa limite :
 |---|---|---|
 | Redpanda | 384 Mo | 165 Mo |
 | TimescaleDB | 320 Mo | 102 Mo |
-| Grafana | 192 Mo | 136 Mo |
+| Grafana | 400 Mo | 202 Mo |
 | Prometheus | 96 Mo | 54 Mo |
 | Consommateur | 64 Mo | 32 Mo |
 | Producteur | 48 Mo | 29 Mo |
-| **Total** | **1 104 Mo** | **518 Mo** |
+| **Total** | **1 312 Mo** | **584 Mo** |
 
 Grafana 13 ne démarrait pas sous 192 Mo : chacun de ses connecteurs intégrés (CloudWatch, Loki, InfluxDB…) tourne dans
 son propre processus. Ils sont désactivés, sauf Postgres et Prometheus.
+
+**Incident du 26/12/2026.** Grafana consommait 35 % d'un cœur en continu, sans charge particulière. Sa limite mémoire
+interne (`GOMEMLIMIT`, 120 Mio) était passée sous ce qu'il occupait vraiment (164 Mo) : le ramasse-miettes de Go tournait
+en boucle. Limite relevée à 300 Mio et conteneur à 400 Mo : la consommation est tombée à environ 1 % d'un cœur. En
+contrepartie, la somme des limites dépasse de 0,2 Go le budget de départ ; la mémoire réellement utilisée reste à la moitié.
 
 Base : 186 Mo, dont 184 Mo de GTFS théorique (1,27 million d'horaires, rechargés en 15 s). Les passages coûtent peu :
 le détail est gardé 90 jours, les agrégats au-delà.

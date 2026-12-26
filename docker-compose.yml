@@ -96,12 +96,12 @@ services:
       GF_LOG_LEVEL: warn
       # chaque connecteur intégré tourne dans son propre processus (~25 Mo) : on ne garde que Postgres et Prometheus
       GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-pyroscope-datasource,influxdb,jaeger,loki,mssql,mysql,opentsdb,stackdriver,tempo,zipkin,grafana-azure-monitor-datasource,grafana-testdata-datasource,graphite,parca
-      GOMEMLIMIT: 120MiB
+      GOMEMLIMIT: 300MiB  # 120 Mio était sous la mémoire réelle (~164 Mo) : ramasse-miettes en boucle
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/tableaux:/var/lib/grafana/tableaux:ro
       - grafana:/var/lib/grafana  # sans volume, Grafana refait toutes ses migrations (pic mémoire) à chaque démarrage
-    mem_limit: 192m
+    mem_limit: 400m
     depends_on: [prometheus, base]
     restart: unless-stopped
     networks: [default, coolify]
